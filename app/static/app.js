@@ -14,7 +14,12 @@ function esc(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function escJs(str) {
+  return esc(String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"));
 }
 
 function fmtDate(iso) {
@@ -234,11 +239,19 @@ function renderSessions(sessions) {
 
     const controlBtns = s.is_playing
       ? `
-        <button class="btn btn-sm btn-ghost" onclick="controlPlayback('${esc(s.session_id)}', '${s.is_paused ? "Unpause" : "Pause"}')">
+        <button class="btn btn-sm btn-ghost" onclick="controlPlayback('${escJs(s.session_id)}', '${s.is_paused ? "Unpause" : "Pause"}')">
           ${s.is_paused ? "▶ Reprendre" : "⏸ Pause"}
         </button>
-        <button class="btn btn-sm btn-danger" onclick="controlPlayback('${esc(s.session_id)}', 'Stop')">
+        <button class="btn btn-sm btn-ghost" onclick="controlPlayback('${escJs(s.session_id)}', 'Stop')">
           ⏹ Stopper
+        </button>
+      `
+      : "";
+
+    const disconnectBtn = s.device_id
+      ? `
+        <button class="btn btn-sm btn-danger" onclick="disconnectSession('${escJs(s.session_id)}', '${escJs(s.device_id)}', '${escJs(s.username)}', '${escJs(s.device_name)}', ${s.is_playing ? "true" : "false"})">
+          ⏻ Déconnecter
         </button>
       `
       : "";
@@ -262,11 +275,12 @@ function renderSessions(sessions) {
           ${geo.isp ? `<span>📡 ${esc(geo.isp)}</span>` : ""}
         </div>
         <div class="session-actions">
-          <button class="btn btn-sm btn-primary" onclick="openMessageModal('${esc(s.session_id)}', '${esc(s.username)}', '${esc(s.device_name)}')">
+          <button class="btn btn-sm btn-primary" onclick="openMessageModal('${escJs(s.session_id)}', '${escJs(s.username)}', '${escJs(s.device_name)}')">
             💬 Envoyer un message
           </button>
           ${controlBtns}
-          <button class="btn btn-sm btn-ghost" onclick="viewUserHistory('${esc(s.username)}')">
+          ${disconnectBtn}
+          <button class="btn btn-sm btn-ghost" onclick="viewUserHistory('${escJs(s.username)}')">
             🕒 Historique
           </button>
         </div>
@@ -362,6 +376,30 @@ async function controlPlayback(sessionId, command) {
   }
 }
 window.controlPlayback = controlPlayback;
+
+async function disconnectSession(sessionId, deviceId, username, deviceName, isPlaying) {
+  const ok = confirm(
+    `Déconnecter de force ${username} sur « ${deviceName} » ?\n\n` +
+    `La lecture sera coupée et le jeton de cet appareil sera révoqué sur Jellyfin (il devra se reconnecter avec son mot de passe).`
+  );
+  if (!ok) return;
+  try {
+    await api(`/api/sessions/${encodeURIComponent(sessionId)}/disconnect`, {
+      method: "POST",
+      body: JSON.stringify({
+        device_id: deviceId,
+        username,
+        device_name: deviceName,
+        is_playing: Boolean(isPlaying),
+      }),
+    });
+    showToast(`Session de ${username} (${deviceName}) déconnectée !`);
+    setTimeout(() => loadLiveSessions(true), 500);
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+window.disconnectSession = disconnectSession;
 
 function viewUserHistory(username) {
   switchTab("history");

@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from .collector import SessionCollector
 from .config import DATA_DIR, DB_PATH, GEOIP_DIR, ensure_data_dirs, get_session_secret
-from .database import Database
+from .database import Database, utc_now_iso
 from .geoip import GeoIPService
 from .jellyfin import JellyfinAuthError, JellyfinClient, JellyfinForbiddenError
 
@@ -97,6 +97,13 @@ class SendMessageRequest(BaseModel):
 
 class PlaybackControlRequest(BaseModel):
     command: str = Field(pattern="^(Stop|Pause|Unpause)$")
+
+
+class DisconnectSessionRequest(BaseModel):
+    device_id: str = Field(min_length=1)
+    username: str | None = None
+    device_name: str | None = None
+    is_playing: bool = False
 
 
 class SettingsUpdateRequest(BaseModel):
@@ -254,6 +261,54 @@ async def control_session_playback(
         await client.send_playstate_command(token=token, session_id=session_id, command=body.command)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Échec de commande {body.command} : {exc}") from exc
+    return {"ok": True}
+
+
+@app.post("/api/sessions/{session_id}/disconnect")
+async def disconnect_session(
+    session_id: str,
+    body: DisconnectSessionRequest,
+    admin: dict = Depends(require_admin),
+) -> dict[str, Any]:
+    token = collector.get_collector_token()
+    if not token:
+        raise HTTPException(status_code=400, detail="Jeton Jellyfin indisponible.")
+    client = JellyfinClient(collector.get_jellyfin_url())
+
+    # 1. Stop active playback immediately if currently streaming
+    if body.is_playing:
+        try:
+            await client.send_playstate_command(token=token, session_id=session_id, command="Stop")
+        except Exception:
+            pass
+
+    # 2. Revoke the device token on Jellyfin (forces immediate logout)
+    try:
+        await client.revoke_device(token=token, device_id=body.device_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Impossible de déconnecter cet appareil : {exc}") from exc
+
+    # 3. Record audit trail locally
+    target_user = body.username or "Utilisateur"
+    target_dev = body.device_name or body.device_id
+    db.insert_activity_event(
+        {
+            "jellyfin_id": None,
+            "event_type": "SessionRevoked",
+            "name": f"Déconnexion forcée de {target_user} ({target_dev})",
+            "overview": f"Session révoquée par l'administrateur {admin.get('usr', 'admin')}",
+            "username": body.username,
+            "severity": "Warning",
+            "occurred_at": utc_now_iso(),
+        }
+    )
+
+    try:
+        await collector.poll_once(sync_activity=False)
+    except Exception:
+        pass
     return {"ok": True}
 
 

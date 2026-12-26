@@ -30,7 +30,7 @@
   - Géolocalisation locale **MaxMind GeoLite2** (`GeoLite2-City.mmdb` + `GeoLite2-ASN.mmdb` : ville, région, pays, opérateur/FAI) affichée sur une **carte interactive OpenStreetMap** (mode sombre ou clair, avec proxy de tuiles mis en cache localement).
 - **Envoyer un message directement à l'écran du client** :
   - Notification popup sur la TV, le navigateur ou l'application mobile de l'utilisateur qui regarde (`POST /Sessions/{id}/Message`), avec titre, texte et durée d'affichage.
-  - Contrôle immédiat de la lecture (**Pause**, **Reprendre**, **Stopper**).
+  - Contrôle immédiat de la lecture (**Pause**, **Reprendre**, **Stopper**) et bouton **Déconnecter** sur chaque session active (coupe la lecture et révoque le jeton d'accès de l'appareil sur Jellyfin via `DELETE /Devices?id=...`).
 - **Historique persistant 24/7 (SQLite)** :
   - Un collecteur en arrière-plan archive toutes les sessions de lecture (média, durée, IP, géolocalisation, FAI) et synchronise le journal d'activité Jellyfin (connexions réussies et **échecs d'authentification**), filtrables par utilisateur, IP, ville ou titre.
 - **Détection automatique d'usurpation de compte** :

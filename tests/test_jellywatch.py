@@ -1,8 +1,19 @@
+import asyncio
 from pathlib import Path
+import pytest
 
 from app.collector import SessionCollector
 from app.database import Database
 from app.geoip import GeoIPService, haversine_km, is_private_ip, normalize_ip
+from app.jellyfin import JellyfinClient
+
+
+def test_revoke_device_protects_self():
+    client = JellyfinClient("http://jellyfin:8096")
+    with pytest.raises(ValueError):
+        asyncio.run(client.revoke_device("token", "jellywatch-admin-monitor"))
+    with pytest.raises(ValueError):
+        asyncio.run(client.revoke_device("token", ""))
 
 
 def test_ip_normalization_and_classification(tmp_path: Path):

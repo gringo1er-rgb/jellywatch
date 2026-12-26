@@ -115,6 +115,17 @@ class JellyfinClient:
             )
             resp.raise_for_status()
 
+    async def revoke_device(self, token: str, device_id: str) -> None:
+        if not device_id or device_id == "jellywatch-admin-monitor":
+            raise ValueError("Identifiant d'appareil invalide ou protégé.")
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            resp = await client.delete(
+                f"{self.base_url}/Devices",
+                headers=self._headers(token),
+                params={"id": device_id},
+            )
+            resp.raise_for_status()
+
     async def get_activity_log(self, token: str, limit: int = 120) -> list[dict[str, Any]]:
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             resp = await client.get(
