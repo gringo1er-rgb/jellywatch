@@ -1,0 +1,21 @@
+services:
+  jellywatch:
+    image: jellywatch:latest
+    build: .
+    container_name: jellywatch
+    restart: unless-stopped
+    ports:
+      - "8686:8686"
+    environment:
+      - JELLYFIN_URL=http://jellyfin:8096
+      - JELLYWATCH_POLL_SECONDS=5
+      - JELLYWATCH_DATA_DIR=/data
+      - TZ=Europe/Paris
+    volumes:
+      - ./data:/data
+    networks:
+      - jellyfin_default
+
+networks:
+  jellyfin_default:
+    external: true

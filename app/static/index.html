@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090d16" />
+  <title>JellyWatch — Supervision Admin Jellyfin</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="stylesheet" href="/static/vendor/leaflet.css" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <section id="login-view" class="login-wrapper hidden">
+    <div class="login-card">
+      <div class="brand-row">
+        <img src="/static/icon.svg" alt="JellyWatch" class="brand-logo" />
+        <div>
+          <h1>JellyWatch</h1>
+          <p class="muted">Supervision, Audit &amp; Géolocalisation Admin Jellyfin</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="form-stack">
+        <label class="field">
+          <span>Serveur Jellyfin (URL interne)</span>
+          <input type="url" id="login-url" required placeholder="http://jellyfin:8096" />
+        </label>
+        <label class="field">
+          <span>Compte Administrateur Jellyfin</span>
+          <input type="text" id="login-username" required autocomplete="username" placeholder="Identifiant admin" />
+        </label>
+        <label class="field">
+          <span>Mot de passe</span>
+          <input type="password" id="login-password" autocomplete="current-password" placeholder="Mot de passe" />
+        </label>
+        <div id="login-error" class="alert-box error hidden"></div>
+        <button type="submit" class="btn btn-primary full-width" id="login-submit">
+          Se connecter (Admin uniquement)
+        </button>
+      </form>
+      <p class="login-note">
+        L'accès est strictement réservé aux comptes disposant du rôle <strong>Administrateur</strong> sur Jellyfin.
+      </p>
+    </div>
+  </section>
+
+  <!-- MAIN DASHBOARD VIEW -->
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <img src="/static/icon.svg" alt="JellyWatch" class="topbar-logo" />
+        <div>
+          <div class="topbar-title">
+            <span>JellyWatch</span>
+            <span id="server-badge" class="pill pill-cyan">Jellyfin</span>
+          </div>
+          <div id="poll-meta" class="muted small">Synchronisation en cours…</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="admin-user-pill" class="pill pill-slate">Admin</span>
+        <button id="btn-refresh" class="btn btn-ghost" title="Actualiser maintenant">↻ Actualiser</button>
+        <button id="btn-logout" class="btn btn-ghost">Déconnexion</button>
+      </div>
+    </header>
+
+    <div id="geoip-banner" class="banner warning hidden">
+      <span>⚠️ Base <strong>MaxMind GeoLite2-City.mmdb</strong> non chargée — la géolocalisation des IP publiques est en attente.</span>
+      <button class="btn btn-sm btn-amber" onclick="switchTab('settings')">Configurer MaxMind</button>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="live">En direct <span id="badge-live" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="history">Historique</button>
+      <button class="tab" data-tab="alerts">Alertes <span id="badge-alerts" class="tab-badge danger hidden">0</span></button>
+      <button class="tab" data-tab="settings">Réglages &amp; Proxy</button>
+    </nav>
+
+    <main class="main-content">
+      <!-- LIVE TAB -->
+      <section id="tab-live" class="tab-panel active">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">EN LECTURE</span>
+            <strong id="stat-playing" class="stat-value cyan">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">CLIENTS CONNECTÉS</span>
+            <strong id="stat-connected" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">ALERTES OUVERTES</span>
+            <strong id="stat-alerts" class="stat-value crimson">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">LECTURES ARCHIVÉES</span>
+            <strong id="stat-total" class="stat-value emerald">0</strong>
+          </div>
+        </div>
+
+        <div class="live-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Sessions actives</h2>
+              <span id="live-error" class="small crimson"></span>
+            </div>
+            <div id="sessions-list" class="sessions-list"></div>
+          </div>
+
+          <div class="panel map-panel">
+            <div class="panel-header">
+              <h2>Carte des connexions</h2>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <select id="map-style-select" class="small" style="padding:4px 8px;">
+                  <option value="dark" selected>Carte sombre</option>
+                  <option value="osm">OpenStreetMap</option>
+                </select>
+                <label class="inline-check">
+                  <input type="checkbox" id="toggle-history-pins" checked />
+                  <span>Historique</span>
+                </label>
+              </div>
+            </div>
+            <div id="live-map" class="map-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HISTORY TAB -->
+      <section id="tab-history" class="tab-panel hidden">
+        <div class="panel">
+          <div class="toolbar">
+            <div class="segmented">
+              <button class="seg-btn active" data-hist="playbacks">Lectures archivées</button>
+              <button class="seg-btn" data-hist="activity">Connexions &amp; Journal</button>
+              <button class="seg-btn" data-hist="failures">Échecs de connexion</button>
+            </div>
+            <div class="filters">
+              <select id="history-user-filter">
+                <option value="">Tous les utilisateurs</option>
+              </select>
+              <input type="search" id="history-search" placeholder="Filtrer par IP, ville, titre…" />
+              <button id="btn-history-reload" class="btn btn-ghost">Filtrer</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead id="history-thead"></thead>
+              <tbody id="history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ALERTS TAB -->
+      <section id="tab-alerts" class="tab-panel hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Alertes de sécurité &amp; suspicion d'usurpation</h2>
+            <span class="muted small">Détection automatique : lectures simultanées distantes, nouveau pays, IP proxy exposée</span>
+          </div>
+          <div id="alerts-list" class="alerts-list"></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS TAB -->
+      <section id="tab-settings" class="tab-panel hidden">
+        <div class="settings-grid">
+          <!-- Proxy & Jellyfin -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Serveur Jellyfin &amp; Reverse Proxy</h2>
+            </div>
+            <form id="settings-form" class="form-stack">
+              <label class="field">
+                <span>URL interne Jellyfin</span>
+                <input type="url" id="set-jf-url" required />
+              </label>
+              <label class="field">
+                <span>Intervalle de sondage (secondes)</span>
+                <input type="number" id="set-poll-sec" min="3" max="60" value="5" />
+              </label>
+              <label class="field">
+                <span>IP(s) du Reverse Proxy (séparées par virgule ou retour ligne)</span>
+                <textarea id="set-proxy-ips" rows="3" placeholder="192.168.1.210, 192.168.1.231"></textarea>
+              </label>
+              <div id="jf-known-proxies-box" class="info-box small">
+                KnownProxies actuels dans Jellyfin : <strong id="jf-known-proxies-val">…</strong>
+              </div>
+              <label class="inline-check">
+                <input type="checkbox" id="set-apply-jf" checked />
+                <span>Appliquer aussi ces IP dans <code>KnownProxies</code> de Jellyfin</span>
+              </label>
+              <label class="field">
+                <span>Clé API Admin Jellyfin (optionnel — pour persistance 24/7)</span>
+                <input type="password" id="set-api-key" placeholder="Laisser vide pour conserver le jeton actuel" />
+              </label>
+              <button type="submit" class="btn btn-primary">Enregistrer les réglages</button>
+            </form>
+          </div>
+
+          <!-- MaxMind GeoIP -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Géolocalisation MaxMind (GeoLite2)</h2>
+            </div>
+            <div id="geoip-status-box" class="geoip-status-grid"></div>
+
+            <form id="maxmind-download-form" class="form-stack" style="margin-top: 14px;">
+              <h3>Téléchargement automatique (clé gratuite MaxMind)</h3>
+              <label class="field">
+                <span>Account ID MaxMind</span>
+                <input type="text" id="mm-account-id" placeholder="Ex: 123456" />
+              </label>
+              <label class="field">
+                <span>License Key MaxMind</span>
+                <input type="password" id="mm-license-key" placeholder="Votre clé de licence MaxMind" />
+              </label>
+              <button type="submit" class="btn btn-primary" id="btn-mm-download">
+                Télécharger GeoLite2-City &amp; ASN
+              </button>
+            </form>
+
+            <hr class="divider" />
+
+            <div class="form-stack">
+              <h3>Ou importer manuellement vos fichiers .mmdb</h3>
+              <div class="upload-row">
+                <label class="btn btn-ghost upload-btn">
+                  Importer GeoLite2-City.mmdb
+                  <input type="file" id="upload-city" accept=".mmdb" hidden />
+                </label>
+                <label class="btn btn-ghost upload-btn">
+                  Importer GeoLite2-ASN.mmdb
+                  <input type="file" id="upload-asn" accept=".mmdb" hidden />
+                </label>
+              </div>
+              <p class="muted small">
+                Vous pouvez aussi placer directement les fichiers dans <code>/home/containers/jellywatch/data/geoip/</code> sur <code>calculator</code>.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- SEND MESSAGE MODAL -->
+  <div id="message-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="panel-header">
+        <h2>Envoyer un message au client</h2>
+        <button class="btn-icon" onclick="closeMessageModal()">✕</button>
+      </div>
+      <p id="msg-target-info" class="muted small"></p>
+      <form id="message-form" class="form-stack">
+        <input type="hidden" id="msg-session-id" />
+        <label class="field">
+          <span>Titre de la notification</span>
+          <input type="text" id="msg-header" value="Message Administrateur" required />
+        </label>
+        <label class="field">
+          <span>Message à afficher sur l'écran du client</span>
+          <textarea id="msg-text" rows="4" required placeholder="Ex: Bonjour, vérifions cette connexion…"></textarea>
+        </label>
+        <label class="field">
+          <span>Durée d'affichage</span>
+          <select id="msg-timeout">
+            <option value="10000">10 secondes</option>
+            <option value="20000" selected>20 secondes</option>
+            <option value="45000">45 secondes</option>
+            <option value="0">Jusqu'à fermeture manuelle</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="closeMessageModal()">Annuler</button>
+          <button type="submit" class="btn btn-primary">Envoyer sur l'écran</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/static/vendor/leaflet.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

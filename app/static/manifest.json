@@ -1,0 +1,17 @@
+{
+  "name": "JellyWatch — Supervision & Audit Jellyfin",
+  "short_name": "JellyWatch",
+  "description": "Supervision temps réel, historique des connexions, géolocalisation MaxMind et messagerie admin pour Jellyfin.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
