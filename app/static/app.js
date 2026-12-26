@@ -71,6 +71,13 @@ async function api(url, options = {}) {
   return data;
 }
 
+function setAppVersion(version) {
+  if (!version) return;
+  document.querySelectorAll("[data-version]").forEach((el) => {
+    el.textContent = version.startsWith("v") ? version : `v${version}`;
+  });
+}
+
 function showLogin(defaultUrl = "http://jellyfin:8096") {
   state.authenticated = false;
   if (state.pollTimer) clearInterval(state.pollTimer);
@@ -82,6 +89,7 @@ function showLogin(defaultUrl = "http://jellyfin:8096") {
 
 function showApp(me) {
   state.authenticated = true;
+  setAppVersion(me.version);
   document.getElementById("login-view").classList.add("hidden");
   document.getElementById("app-view").classList.remove("hidden");
   document.getElementById("admin-user-pill").textContent = `Admin : ${me.username}`;
@@ -714,6 +722,7 @@ document.getElementById("upload-asn").addEventListener("change", (e) => handleMm
 (async () => {
   try {
     const me = await api("/api/auth/me");
+    setAppVersion(me.version);
     if (me.authenticated) {
       showApp(me);
     } else {

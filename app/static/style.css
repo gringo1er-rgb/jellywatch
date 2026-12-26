@@ -82,7 +82,16 @@ body {
   flex-wrap: wrap;
 }
 .topbar-logo { width: 38px; height: 38px; }
-.topbar-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.05rem; }
+.topbar-title { display: flex; align-items: baseline; gap: 7px; font-weight: 700; font-size: 1.05rem; }
+.brand-title { display: flex; align-items: baseline; gap: 7px; }
+.version-tag {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--muted);
+  opacity: 0.85;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
 
 .banner {
   display: flex;

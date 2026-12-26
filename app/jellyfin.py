@@ -4,6 +4,8 @@ from typing import Any
 
 import httpx
 
+from .config import APP_VERSION
+
 
 class JellyfinAuthError(Exception):
     pass
@@ -18,7 +20,7 @@ class JellyfinClient:
 
     CLIENT_HEADER_BASE = (
         'MediaBrowser Client="JellyWatch", Device="JellyWatch Server", '
-        'DeviceId="jellywatch-admin-monitor", Version="1.0.0"'
+        f'DeviceId="jellywatch-admin-monitor", Version="{APP_VERSION}"'
     )
 
     def __init__(self, base_url: str, timeout: float = 12.0) -> None:

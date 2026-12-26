@@ -16,7 +16,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from .collector import SessionCollector
-from .config import DATA_DIR, DB_PATH, GEOIP_DIR, ensure_data_dirs, get_session_secret
+from .config import APP_VERSION, DATA_DIR, DB_PATH, GEOIP_DIR, ensure_data_dirs, get_session_secret
 from .database import Database, utc_now_iso
 from .geoip import GeoIPService
 from .jellyfin import JellyfinAuthError, JellyfinClient, JellyfinForbiddenError
@@ -41,7 +41,7 @@ async def lifespan(_app: FastAPI):
         await collector.stop()
 
 
-app = FastAPI(title="JellyWatch", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="JellyWatch", version=APP_VERSION, lifespan=lifespan)
 
 
 # --- Signed Cookie Auth ---
@@ -125,7 +125,7 @@ class MaxMindDownloadRequest(BaseModel):
 async def health() -> dict[str, Any]:
     return {
         "status": "ok",
-        "version": "1.0.0",
+        "version": APP_VERSION,
         "geoip_ready": geoip_service.status()["ready"],
         "last_poll_at": collector.last_poll_at,
     }
@@ -180,6 +180,7 @@ async def login(body: LoginRequest, response: Response) -> dict[str, Any]:
         "user_id": auth["user_id"],
         "server_name": collector.server_name,
         "jellyfin_url": jf_url,
+        "version": APP_VERSION,
     }
 
 
@@ -196,6 +197,7 @@ async def auth_me(request: Request) -> dict[str, Any]:
         return {
             "authenticated": False,
             "jellyfin_url": collector.get_jellyfin_url(),
+            "version": APP_VERSION,
         }
     return {
         "authenticated": True,
@@ -203,6 +205,7 @@ async def auth_me(request: Request) -> dict[str, Any]:
         "user_id": session["uid"],
         "server_name": collector.server_name,
         "jellyfin_url": collector.get_jellyfin_url(),
+        "version": APP_VERSION,
         "geoip": geoip_service.status(),
     }
 
@@ -219,6 +222,7 @@ async def get_sessions(refresh: bool = False, _admin: dict = Depends(require_adm
         "last_poll_at": collector.last_poll_at,
         "last_error": collector.last_error,
         "server_name": collector.server_name,
+        "version": APP_VERSION,
         "geoip": geoip_service.status(),
         "stats": db.get_summary_stats(),
     }
