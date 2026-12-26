@@ -1,5 +1,9 @@
 FROM python:3.12-slim
 
+LABEL org.opencontainers.image.source="https://github.com/gringo1er-rgb/jellywatch" \
+      org.opencontainers.image.description="Supervision administrateur, historique, messagerie client et géolocalisation MaxMind pour Jellyfin" \
+      org.opencontainers.image.licenses="MIT"
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     JELLYWATCH_DATA_DIR=/data

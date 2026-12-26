@@ -45,30 +45,14 @@
 
 ## Installation rapide (Docker)
 
-### Option 1 : Build direct depuis les sources (recommandé)
+### Option 1 : Image officielle GitHub Container Registry — GHCR (recommandé)
 
-```bash
-git clone https://github.com/gringo1er-rgb/jellywatch.git
-cd jellywatch
-docker compose up -d --build
-```
-
-### Option 2 : Importer l'image Docker pré-construite (Release GitHub)
-
-Téléchargez `jellywatch-1.0.0-linux-amd64.tar.gz` depuis la [**dernière Release GitHub**](https://github.com/gringo1er-rgb/jellywatch/releases/latest) puis chargez l'image :
-
-```bash
-docker load -i jellywatch-1.0.0-linux-amd64.tar.gz
-docker compose up -d
-```
-
-Exemple de `docker-compose.yml` :
+L'image multi-architecture (`linux/amd64`, `linux/arm64`) est publiée automatiquement sur `ghcr.io/gringo1er-rgb/jellywatch:latest` et compatible avec les mises à jour automatiques (Dockhand, Portainer, Watchtower, `docker compose pull`).
 
 ```yaml
 services:
   jellywatch:
-    image: jellywatch:latest
-    build: .
+    image: ghcr.io/gringo1er-rgb/jellywatch:latest
     container_name: jellywatch
     restart: unless-stopped
     ports:
@@ -86,6 +70,20 @@ services:
 networks:
   jellyfin_default:
     external: true
+```
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+### Option 2 : Build local depuis les sources
+
+```bash
+git clone https://github.com/gringo1er-rgb/jellywatch.git
+cd jellywatch
+docker build -t ghcr.io/gringo1er-rgb/jellywatch:latest .
+docker compose up -d
 ```
 
 Ouvrez ensuite **`http://<ip-serveur>:8686`** et connectez-vous avec votre compte **administrateur Jellyfin**.

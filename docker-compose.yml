@@ -1,7 +1,6 @@
 services:
   jellywatch:
-    image: jellywatch:latest
-    build: .
+    image: ghcr.io/gringo1er-rgb/jellywatch:latest
     container_name: jellywatch
     restart: unless-stopped
     ports:
