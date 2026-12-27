@@ -4,7 +4,7 @@ import os
 import secrets
 from pathlib import Path
 
-APP_VERSION = "1.1.2"
+APP_VERSION = "1.1.3"
 
 DATA_DIR = Path(os.getenv("JELLYWATCH_DATA_DIR", "/data"))
 GEOIP_DIR = DATA_DIR / "geoip"

@@ -9,6 +9,7 @@ const state = {
   mapStyle: "dark",
   lastSessions: [],
   showIdleSessions: localStorage.getItem("jellywatch_show_idle") !== "false",
+  showHistoryPins: localStorage.getItem("jellywatch_show_history_pins") === "true",
 };
 
 function esc(str) {
@@ -108,7 +109,7 @@ function showApp(me) {
   }, 6000);
 }
 
-function switchTab(tabName) {
+function switchTab(tabName, options = {}) {
   state.currentTab = tabName;
   document.querySelectorAll(".tab").forEach((t) => {
     t.classList.toggle("active", t.dataset.tab === tabName);
@@ -117,6 +118,7 @@ function switchTab(tabName) {
     p.classList.toggle("active", p.id === `tab-${tabName}`);
     p.classList.toggle("hidden", p.id !== `tab-${tabName}`);
   });
+  if (options.skipLoad) return;
   if (tabName === "live") {
     loadLiveSessions(false);
     setTimeout(() => state.map && state.map.invalidateSize(), 80);
@@ -319,7 +321,7 @@ async function refreshMap() {
     const data = await api("/api/history/map");
     state.mapLayer.clearLayers();
     const bounds = [];
-    const showHist = document.getElementById("toggle-history-pins").checked;
+    const showHist = state.showHistoryPins;
 
     if (showHist) {
       for (const h of data.history || []) {
@@ -341,6 +343,9 @@ async function refreshMap() {
     }
 
     for (const p of data.live || []) {
+      if (!state.showIdleSessions && !p.is_playing) {
+        continue;
+      }
       const risky = (p.risk_flags || []).length > 0;
       const color = risky ? "#ff3b5c" : (p.is_playing ? "#00e5ff" : "#00e676");
       const m = L.circleMarker([p.latitude, p.longitude], {
@@ -425,13 +430,18 @@ async function disconnectSession(sessionId, deviceId, username, deviceName, isPl
 }
 window.disconnectSession = disconnectSession;
 
-function viewUserHistory(username) {
-  switchTab("history");
-  setTimeout(() => {
-    const sel = document.getElementById("history-user-filter");
-    sel.value = username;
-    loadHistory();
-  }, 120);
+async function viewUserHistory(username) {
+  switchTab("history", { skipLoad: true });
+  await loadUsersFilter();
+  const sel = document.getElementById("history-user-filter");
+  if (!Array.from(sel.options).some((o) => o.value === username)) {
+    const opt = document.createElement("option");
+    opt.value = username;
+    opt.textContent = username;
+    sel.appendChild(opt);
+  }
+  sel.value = username;
+  await loadHistory();
 }
 window.viewUserHistory = viewUserHistory;
 
@@ -626,7 +636,15 @@ document.getElementById("btn-logout").addEventListener("click", async () => {
 });
 
 document.getElementById("btn-refresh").addEventListener("click", () => refreshAll(true));
-document.getElementById("toggle-history-pins").addEventListener("change", () => refreshMap());
+const historyPinsToggle = document.getElementById("toggle-history-pins");
+if (historyPinsToggle) {
+  historyPinsToggle.checked = state.showHistoryPins;
+  historyPinsToggle.addEventListener("change", (e) => {
+    state.showHistoryPins = Boolean(e.target.checked);
+    localStorage.setItem("jellywatch_show_history_pins", String(state.showHistoryPins));
+    refreshMap();
+  });
+}
 document.getElementById("map-style-select").addEventListener("change", (e) => setMapStyle(e.target.value));
 
 const idleToggle = document.getElementById("toggle-idle-sessions");
@@ -636,6 +654,7 @@ if (idleToggle) {
     state.showIdleSessions = Boolean(e.target.checked);
     localStorage.setItem("jellywatch_show_idle", String(state.showIdleSessions));
     renderSessions(state.lastSessions);
+    refreshMap();
   });
 }
 
