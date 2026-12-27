@@ -17,7 +17,7 @@
       <div class="brand-row">
         <img src="/static/icon.svg" alt="JellyWatch" class="brand-logo" />
         <div>
-          <h1 class="brand-title">JellyWatch <span class="version-tag" data-version>v1.1.1</span></h1>
+          <h1 class="brand-title">JellyWatch <span class="version-tag" data-version>v1.1.2</span></h1>
           <p class="muted">Supervision, Audit &amp; Géolocalisation Admin Jellyfin</p>
         </div>
       </div>
@@ -54,7 +54,7 @@
         <div>
           <div class="topbar-title">
             <span>JellyWatch</span>
-            <span class="version-tag" data-version>v1.1.1</span>
+            <span class="version-tag" data-version>v1.1.2</span>
             <span id="server-badge" class="pill pill-cyan">Jellyfin</span>
           </div>
           <div id="poll-meta" class="muted small">Synchronisation en cours…</div>
@@ -102,10 +102,16 @@
         </div>
 
         <div class="live-grid">
-          <div class="panel">
+          <div class="panel sessions-panel">
             <div class="panel-header">
               <h2>Sessions actives</h2>
-              <span id="live-error" class="small crimson"></span>
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                <label class="inline-check">
+                  <input type="checkbox" id="toggle-idle-sessions" checked />
+                  <span>Afficher inactifs (<span id="idle-count">0</span>)</span>
+                </label>
+                <span id="live-error" class="small crimson"></span>
+              </div>
             </div>
             <div id="sessions-list" class="sessions-list"></div>
           </div>

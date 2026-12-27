@@ -7,6 +7,8 @@ const state = {
   mapLayer: null,
   tileLayer: null,
   mapStyle: "dark",
+  lastSessions: [],
+  showIdleSessions: localStorage.getItem("jellywatch_show_idle") !== "false",
 };
 
 function esc(str) {
@@ -184,7 +186,9 @@ async function loadLiveSessions(forceRefresh = false) {
     document.getElementById("geoip-banner").classList.toggle("hidden", Boolean(geoReady));
 
     const sessions = data.sessions || [];
+    state.lastSessions = sessions;
     const playingCount = sessions.filter((s) => s.is_playing).length;
+    const idleCount = sessions.length - playingCount;
     const stats = data.stats || {};
 
     document.getElementById("stat-playing").textContent = playingCount;
@@ -192,6 +196,8 @@ async function loadLiveSessions(forceRefresh = false) {
     document.getElementById("stat-alerts").textContent = stats.open_alerts ?? 0;
     document.getElementById("stat-total").textContent = stats.total_playbacks ?? 0;
     document.getElementById("badge-live").textContent = playingCount;
+    const idleCountEl = document.getElementById("idle-count");
+    if (idleCountEl) idleCountEl.textContent = idleCount;
 
     const alertBadge = document.getElementById("badge-alerts");
     if ((stats.open_alerts || 0) > 0) {
@@ -215,7 +221,17 @@ function renderSessions(sessions) {
     return;
   }
 
-  container.innerHTML = sessions.map((s) => {
+  const visible = state.showIdleSessions
+    ? sessions
+    : sessions.filter((s) => s.is_playing);
+
+  if (!visible.length) {
+    const hiddenCount = sessions.length;
+    container.innerHTML = `<div class="empty-state">Aucune lecture en cours (${hiddenCount} client${hiddenCount > 1 ? "s" : ""} inactif${hiddenCount > 1 ? "s" : ""} masqué${hiddenCount > 1 ? "s" : ""}).</div>`;
+    return;
+  }
+
+  container.innerHTML = visible.map((s) => {
     const geo = s.geo || {};
     const hasRisk = (s.risk_flags || []).length > 0;
     const statusPill = s.is_playing
@@ -612,6 +628,16 @@ document.getElementById("btn-logout").addEventListener("click", async () => {
 document.getElementById("btn-refresh").addEventListener("click", () => refreshAll(true));
 document.getElementById("toggle-history-pins").addEventListener("change", () => refreshMap());
 document.getElementById("map-style-select").addEventListener("change", (e) => setMapStyle(e.target.value));
+
+const idleToggle = document.getElementById("toggle-idle-sessions");
+if (idleToggle) {
+  idleToggle.checked = state.showIdleSessions;
+  idleToggle.addEventListener("change", (e) => {
+    state.showIdleSessions = Boolean(e.target.checked);
+    localStorage.setItem("jellywatch_show_idle", String(state.showIdleSessions));
+    renderSessions(state.lastSessions);
+  });
+}
 
 document.querySelectorAll(".tab").forEach((t) => {
   t.addEventListener("click", () => switchTab(t.dataset.tab));
