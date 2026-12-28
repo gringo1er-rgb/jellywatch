@@ -27,7 +27,8 @@
 - **Accès strictement réservé aux administrateurs Jellyfin** : connexion directe avec vos identifiants Jellyfin (`POST /Users/AuthenticateByName`). Tout compte ne disposant pas de `Policy.IsAdministrator == true` est refusé. Session Web par cookie signé `HttpOnly`.
 - **Supervision en temps réel (`En direct`)** :
   - Qui regarde quoi (film, série `SxxExx`, barre de progression, Direct Play / Transcodage, appareil & client).
-  - Géolocalisation locale **MaxMind GeoLite2** (`GeoLite2-City.mmdb` + `GeoLite2-ASN.mmdb` : ville, région, pays, opérateur/FAI) affichée sur une **carte interactive OpenStreetMap** (mode sombre ou clair, avec proxy de tuiles mis en cache localement).
+  - Case à cocher **Afficher inactifs** pour masquer les clients connectés qui ne lisent rien (synchronisée entre la liste et la carte).
+  - Géolocalisation locale **MaxMind GeoLite2** (`GeoLite2-City.mmdb` + `GeoLite2-ASN.mmdb` : ville, région, pays, opérateur/FAI) affichée sur une **carte interactive OpenStreetMap** (mode sombre ou clair, avec proxy de tuiles mis en cache localement, placée en priorité sous les 4 indicateurs sur mobile).
 - **Envoyer un message directement à l'écran du client** :
   - Notification popup sur la TV, le navigateur ou l'application mobile de l'utilisateur qui regarde (`POST /Sessions/{id}/Message`), avec titre, texte et durée d'affichage.
   - Contrôle immédiat de la lecture (**Pause**, **Reprendre**, **Stopper**) et bouton **Déconnecter** sur chaque session active (coupe la lecture et révoque le jeton d'accès de l'appareil sur Jellyfin via `DELETE /Devices?id=...`).
@@ -95,6 +96,20 @@ Ouvrez ensuite **`http://<ip-serveur>:8686`** et connectez-vous avec votre compt
 Dans l'onglet **Réglages & Proxy** :
 1. **Téléchargement automatique** : renseignez votre **Account ID** et votre **License Key** MaxMind (compte gratuit sur [maxmind.com](https://www.maxmind.com/en/geolite2/signup)) puis cliquez sur **Télécharger GeoLite2-City & ASN**.
 2. **Ou import manuel** : importez `GeoLite2-City.mmdb` et `GeoLite2-ASN.mmdb` directement depuis le navigateur (ou placez-les dans `./data/geoip/`).
+
+---
+
+## Importer l'historique existant depuis Jellyfin
+
+Un utilitaire en lecture seule (`app.import_jellyfin`) permet d'importer rétroactivement l'historique depuis `jellyfin.db` (`ActivityLogs`) et le plugin *Playback Reporting* (`playback_reporting.db`), avec corrélation des IP de session et enrichissement MaxMind :
+
+```bash
+docker run --rm \
+  -v /home/containers/jellyfin/data/data:/jfdata:ro \
+  -v /home/containers/jellywatch/data:/data \
+  ghcr.io/gringo1er-rgb/jellywatch:latest \
+  python -m app.import_jellyfin --jellyfin-data /jfdata
+```
 
 ---
 

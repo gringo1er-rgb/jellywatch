@@ -103,3 +103,61 @@ def test_database_playback_and_simultaneous_alert(tmp_path: Path):
     assert len(alerts) == 1
     assert alerts[0]["severity"] == "critical"
     assert len(sessions[0]["risk_flags"]) == 1
+
+
+def test_import_from_jellyfin_databases(tmp_path: Path):
+    import sqlite3
+    from app.import_jellyfin import import_from_jellyfin_databases
+
+    jf_dir = tmp_path / "jfdata"
+    jf_dir.mkdir()
+
+    # Build minimal synthetic jellyfin.db
+    jf_conn = sqlite3.connect(str(jf_dir / "jellyfin.db"))
+    jf_conn.executescript(
+        """
+        CREATE TABLE Users (Id TEXT, Username TEXT);
+        CREATE TABLE ActivityLogs (
+            Id INTEGER, Name TEXT, Overview TEXT, ShortOverview TEXT,
+            Type TEXT, UserId TEXT, DateCreated TEXT, LogSeverity INTEGER
+        );
+        INSERT INTO Users VALUES ('6B6921D4-E9FE-423C-B2B8-3CE7BA739F4A', 'alice');
+        INSERT INTO ActivityLogs VALUES (
+            101, 'alice s''est connecté depuis Chrome', NULL, 'Adresse IP : 198.51.100.14',
+            'SessionStarted', '6B6921D4-E9FE-423C-B2B8-3CE7BA739F4A', '2026-12-27 20:00:00.000000', 2
+        );
+        """
+    )
+    jf_conn.close()
+
+    # Build minimal synthetic playback_reporting.db
+    pr_conn = sqlite3.connect(str(jf_dir / "playback_reporting.db"))
+    pr_conn.executescript(
+        """
+        CREATE TABLE PlaybackActivity (
+            DateCreated TEXT, UserId TEXT, ItemId TEXT, ItemType TEXT,
+            ItemName TEXT, PlaybackMethod TEXT, ClientName TEXT, DeviceName TEXT, PlayDuration INTEGER
+        );
+        INSERT INTO PlaybackActivity VALUES (
+            '2026-12-27 21:05:00.000000', '6b6921d4e9fe423cb2b83ce7ba739f4a', 'item-42',
+            'Movie', 'Dune (2024)', 'DirectPlay', 'Chrome', 'MacBook', 1800
+        );
+        """
+    )
+    pr_conn.close()
+
+    db = Database(tmp_path / "jellywatch.db")
+    geo = GeoIPService(tmp_path / "geoip")
+    res = import_from_jellyfin_databases(jf_dir, db=db, geoip=geo)
+    assert res["users_loaded"] == 1
+    assert res["activity_inserted"] == 1
+    assert res["playback_inserted"] == 1
+
+    playbacks = db.list_playback_history(username="alice")
+    assert len(playbacks) == 1
+    assert playbacks[0]["ip_address"] == "198.51.100.14"
+
+    # Re-running is idempotent
+    res2 = import_from_jellyfin_databases(jf_dir, db=db, geoip=geo)
+    assert res2["activity_inserted"] == 0
+    assert res2["playback_inserted"] == 0
