@@ -161,3 +161,73 @@ def test_import_from_jellyfin_databases(tmp_path: Path):
     res2 = import_from_jellyfin_databases(jf_dir, db=db, geoip=geo)
     assert res2["activity_inserted"] == 0
     assert res2["playback_inserted"] == 0
+
+
+def test_message_pulse_schedule_and_dispatcher():
+    from app.messaging import MessageDispatcher, build_pulse_schedule
+
+    assert build_pulse_schedule(0) == [0]
+    assert build_pulse_schedule(3000) == [3000]
+    assert build_pulse_schedule(5000) == [3500, 1500]
+    assert build_pulse_schedule(10000) == [3500, 3500, 3000]
+    assert build_pulse_schedule(20000) == [3500, 3500, 3500, 3500, 3500, 2500]
+    assert build_pulse_schedule(45000) == [3500] * 12 + [3000]
+    assert sum(build_pulse_schedule(20000)) == 20000
+    assert sum(build_pulse_schedule(45000)) == 45000
+
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, str, int]] = []
+
+        async def send_message(
+            self,
+            token: str,
+            session_id: str,
+            header: str,
+            text: str,
+            timeout_ms: int = 12000,
+        ) -> None:
+            self.calls.append((session_id, text, timeout_ms))
+
+    async def _run() -> None:
+        client = FakeClient()
+        # Use fast 20ms pulse interval for unit testing
+        dispatcher = MessageDispatcher(pulse_ms=20)
+        pulses = await dispatcher.send(
+            client=client,
+            token="tok",
+            session_id="sess-1",
+            header="Admin",
+            text="Hello 20s",
+            timeout_ms=60,  # 3 pulses of 20ms
+        )
+        assert pulses == 3
+        assert len(client.calls) == 1
+        await asyncio.sleep(0.08)
+        assert len(client.calls) == 3
+        assert [c[2] for c in client.calls] == [20, 20, 20]
+
+        # Sending a second message cancels the previous relay on the same session
+        client.calls.clear()
+        await dispatcher.send(
+            client=client,
+            token="tok",
+            session_id="sess-1",
+            header="Admin",
+            text="First",
+            timeout_ms=100,
+        )
+        await dispatcher.send(
+            client=client,
+            token="tok",
+            session_id="sess-1",
+            header="Admin",
+            text="Second",
+            timeout_ms=0,
+        )
+        await asyncio.sleep(0.06)
+        assert [c[1] for c in client.calls] == ["First", "Second"]
+        assert client.calls[-1][2] == 0
+        await dispatcher.cancel_all()
+
+    asyncio.run(_run())

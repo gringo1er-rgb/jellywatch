@@ -7,8 +7,8 @@
   <title>JellyWatch — Supervision Admin Jellyfin</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
-  <link rel="stylesheet" href="/static/vendor/leaflet.css?v=1.2.0" />
-  <link rel="stylesheet" href="/static/style.css?v=1.2.0" />
+  <link rel="stylesheet" href="/static/vendor/leaflet.css?v=1.2.1" />
+  <link rel="stylesheet" href="/static/style.css?v=1.2.1" />
 </head>
 <body>
   <!-- LOGIN VIEW -->
@@ -17,7 +17,7 @@
       <div class="brand-row">
         <img src="/static/icon.svg" alt="JellyWatch" class="brand-logo" />
         <div>
-          <h1 class="brand-title">JellyWatch <span class="version-tag" data-version>v1.2.0</span></h1>
+          <h1 class="brand-title">JellyWatch <span class="version-tag" data-version>v1.2.1</span></h1>
           <p class="muted">Supervision, Audit &amp; Géolocalisation Admin Jellyfin</p>
         </div>
       </div>
@@ -54,7 +54,7 @@
         <div>
           <div class="topbar-title">
             <span>JellyWatch</span>
-            <span class="version-tag" data-version>v1.2.0</span>
+            <span class="version-tag" data-version>v1.2.1</span>
             <span id="server-badge" class="pill pill-cyan">Jellyfin</span>
           </div>
           <div id="poll-meta" class="muted small">Synchronisation en cours…</div>
@@ -276,6 +276,7 @@
         <label class="field">
           <span>Durée d'affichage</span>
           <select id="msg-timeout">
+            <option value="5000">5 secondes</option>
             <option value="10000">10 secondes</option>
             <option value="20000" selected>20 secondes</option>
             <option value="45000">45 secondes</option>
@@ -292,7 +293,7 @@
 
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="/static/vendor/leaflet.js?v=1.2.0"></script>
-  <script src="/static/app.js?v=1.2.0"></script>
+  <script src="/static/vendor/leaflet.js?v=1.2.1"></script>
+  <script src="/static/app.js?v=1.2.1"></script>
 </body>
 </html>

@@ -680,17 +680,22 @@ document.getElementById("history-search").addEventListener("keydown", (e) => {
 document.getElementById("message-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const sid = document.getElementById("msg-session-id").value;
+  const timeoutMs = Number(document.getElementById("msg-timeout").value);
   try {
     await api(`/api/sessions/${encodeURIComponent(sid)}/message`, {
       method: "POST",
       body: JSON.stringify({
         header: document.getElementById("msg-header").value.trim(),
         text: document.getElementById("msg-text").value.trim(),
-        timeout_ms: Number(document.getElementById("msg-timeout").value),
+        timeout_ms: timeoutMs,
       }),
     });
     closeMessageModal();
-    showToast("Message envoyé sur l'écran du client !");
+    showToast(
+      timeoutMs > 0
+        ? `Message envoyé (affiché pendant ${Math.round(timeoutMs / 1000)}s) !`
+        : "Message persistant envoyé sur l'écran du client !"
+    );
   } catch (err) {
     showToast(err.message, true);
   }

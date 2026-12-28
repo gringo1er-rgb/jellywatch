@@ -20,6 +20,7 @@ from .config import APP_VERSION, DATA_DIR, DB_PATH, GEOIP_DIR, ensure_data_dirs,
 from .database import Database, utc_now_iso
 from .geoip import GeoIPService
 from .jellyfin import JellyfinAuthError, JellyfinClient, JellyfinForbiddenError
+from .messaging import MessageDispatcher
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 COOKIE_NAME = "jellywatch_session"
@@ -29,6 +30,7 @@ ensure_data_dirs()
 db = Database(DB_PATH)
 geoip_service = GeoIPService(GEOIP_DIR)
 collector = SessionCollector(db=db, geoip=geoip_service)
+message_dispatcher = MessageDispatcher()
 SESSION_SECRET = get_session_secret()
 
 
@@ -38,6 +40,7 @@ async def lifespan(_app: FastAPI):
     try:
         yield
     finally:
+        await message_dispatcher.cancel_all()
         await collector.stop()
 
 
@@ -239,7 +242,8 @@ async def send_session_message(
         raise HTTPException(status_code=400, detail="Jeton Jellyfin indisponible. Reconnectez-vous.")
     client = JellyfinClient(collector.get_jellyfin_url())
     try:
-        await client.send_message(
+        pulses = await message_dispatcher.send(
+            client=client,
             token=token,
             session_id=session_id,
             header=body.header.strip(),
@@ -248,7 +252,7 @@ async def send_session_message(
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Échec d'envoi du message Jellyfin : {exc}") from exc
-    return {"ok": True}
+    return {"ok": True, "pulses": pulses}
 
 
 @app.post("/api/sessions/{session_id}/control")
@@ -278,6 +282,7 @@ async def disconnect_session(
     if not token:
         raise HTTPException(status_code=400, detail="Jeton Jellyfin indisponible.")
     client = JellyfinClient(collector.get_jellyfin_url())
+    message_dispatcher.cancel(session_id)
 
     # 1. Stop active playback immediately if currently streaming
     if body.is_playing:
